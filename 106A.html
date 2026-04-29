@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Lab de Programação - Profª Adriana</title>
+    <style>
+        body { font-family: 'Comic Sans MS', sans-serif; text-align: center; background-color: #e3f2fd; margin: 0; padding: 10px; overflow: hidden; }
+        h1 { font-size: 22px; margin: 5px 0; color: #1976d2; }
+        p { font-size: 14px; margin: 5px 0; }
+
+        .game-wrapper { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+        /* Área de Arrastar */
+        .inventory { display: flex; gap: 10px; justify-content: center; }
+        .arrow { 
+            width: 50px; height: 50px; background: white; border: 3px solid #1976d2; 
+            border-radius: 8px; font-size: 30px; cursor: grab; display: flex; 
+            align-items: center; justify-content: center; box-shadow: 0 3px #1565c0;
+        }
+
+        /* Slots de Programação */
+        .program-area { 
+            display: flex; gap: 5px; padding: 10px; background: #bbdefb; 
+            border-radius: 12px; min-height: 60px;
+        }
+        .slot { 
+            width: 50px; height: 50px; border: 2px dashed #1976d2; 
+            border-radius: 8px; background: #fff; display: flex; 
+            align-items: center; justify-content: center; font-size: 25px;
+        }
+
+        /* Cenário com Grade (Grid) */
+        #cenario { 
+            display: grid; grid-template-columns: repeat(5, 50px); grid-template-rows: repeat(5, 50px);
+            width: 250px; height: 250px; background: white; border: 4px solid #1976d2; 
+            position: relative; margin: 0 auto;
+        }
+        .quadrado { border: 1px solid #e0e0e0; box-sizing: border-box; }
+
+        #coelho { position: absolute; width: 50px; height: 50px; font-size: 35px; 
+                  display: flex; align-items: center; justify-content: center;
+                  transition: 0.4s; top: 0; left: 0; z-index: 5; }
+        #cenoura { position: absolute; width: 50px; height: 50px; font-size: 35px;
+                   display: flex; align-items: center; justify-content: center;
+                   top: 200px; left: 200px; }
+
+        .btn-executar { 
+            padding: 10px 30px; background: #2e7d32; color: white; 
+            font-weight: bold; border-radius: 30px; border: none; cursor: pointer; font-size: 16px;
+        }
+
+        footer { margin-top: 10px; font-size: 12px; color: #1565c0; font-weight: bold; }
+        
+        #modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+                 background: white; padding: 20px; border: 6px solid #2e7d32; border-radius: 15px; z-index: 20; }
+        #overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 15; }
+    </style>
+</head>
+<body>
+
+    <h1>🤖 Programando o Coelho</h1>
+    <p>Arraste as setas e conte os quadradinhos!</p>
+
+    <div class="game-wrapper">
+        <div class="inventory">
+            <div class="arrow" draggable="true" ondragstart="drag(event)" id="up">⬆️</div>
+            <div class="arrow" draggable="true" ondragstart="drag(event)" id="down">⬇️</div>
+            <div class="arrow" draggable="true" ondragstart="drag(event)" id="left">⬅️</div>
+            <div class="arrow" draggable="true" ondragstart="drag(event)" id="right">➡️</div>
+        </div>
+
+        <div class="program-area">
+            <div class="slot" ondrop="drop(event)" ondragover="allowDrop(event)"></div>
+            <div class="slot" ondrop="drop(event)" ondragover="allowDrop(event)"></div>
+            <div class="slot" ondrop="drop(event)" ondragover="allowDrop(event)"></div>
+            <div class="slot" ondrop="drop(event)" ondragover="allowDrop(event)"></div>
+            <div class="slot" ondrop="drop(event)" ondragover="allowDrop(event)"></div>
+            <div class="slot" ondrop="drop(event)" ondragover="allowDrop(event)"></div>
+            <div class="slot" ondrop="drop(event)" ondragover="allowDrop(event)"></div>
+            <div class="slot" ondrop="drop(event)" ondragover="allowDrop(event)"></div>
+        </div>
+
+        <button class="btn-executar" id="btnPlay" onclick="executarAlgoritmo()">EXECUTAR ▶️</button>
+
+        <div id="cenario">
+            <script>
+                for(let i=0; i<25; i++) document.write('<div class="quadrado"></div>');
+            </script>
+            <div id="coelho">🐰</div>
+            <div id="cenoura">🥕</div>
+        </div>
+    </div>
+
+    <footer>
+        Profª Adriana Bett Terebinto | São Lourenço do Oeste - SC
+    </footer>
+
+    <div id="overlay"></div>
+    <div id="modal">
+        <h1 id="emojiFim"></h1>
+        <h2 id="msgFim"></h2>
+        <div id="notaFim" style="font-size: 40px; font-weight: bold; color: #2e7d32;"></div>
+        <button onclick="location.reload()" style="margin-top:15px; padding:8px 20px; cursor:pointer;">RECOMEÇAR</button>
+    </div>
+
+    <script>
+        let posX = 0, posY = 0;
+        const step = 50;
+
+        function allowDrop(ev) { ev.preventDefault(); }
+        function drag(ev) { ev.dataTransfer.setData("text", ev.target.id); }
+
+        function drop(ev) {
+            ev.preventDefault();
+            const data = ev.dataTransfer.getData("text");
+            const nodeCopy = document.getElementById(data).cloneNode(true);
+            nodeCopy.id = "c-" + Math.random();
+            nodeCopy.setAttribute("draggable", "false");
+            nodeCopy.style.boxShadow = "none";
+            nodeCopy.style.border = "none";
+            nodeCopy.style.width = "40px";
+            nodeCopy.style.height = "40px";
+            
+            if (ev.target.classList.contains('slot') && ev.target.children.length === 0) {
+                ev.target.appendChild(nodeCopy);
+            }
+        }
+
+        async function executarAlgoritmo() {
+            document.getElementById('btnPlay').disabled = true;
+            const slots = document.querySelectorAll('.slot');
+            
+            for (let slot of slots) {
+                if (slot.children.length > 0) {
+                    const comando = slot.firstChild.innerText;
+                    slot.style.backgroundColor = "#fff176";
+                    await mover(comando);
+                    slot.style.backgroundColor = "#fff";
+                }
+            }
+            verificar();
+        }
+
+        function mover(seta) {
+            return new Promise(resolve => {
+                if (seta === "⬆️" && posY > 0) posY -= step;
+                if (seta === "⬇️" && posY < 200) posY += step;
+                if (seta === "⬅️" && posX > 0) posX -= step;
+                if (seta === "➡️" && posX < 200) posX += step;
+
+                const c = document.getElementById('coelho');
+                c.style.left = posX + 'px';
+                c.style.top = posY + 'px';
+                setTimeout(resolve, 500);
+            });
+        }
+
+        function verificar() {
+            const ganhou = (posX === 200 && posY === 200);
+            document.getElementById('overlay').style.display = 'block';
+            document.getElementById('modal').style.display = 'block';
+            document.getElementById('emojiFim').innerText = ganhou ? "🏆" : "😟";
+            document.getElementById('msgFim').innerText = ganhou ? "NOTA 10!" : "TENTE DE NOVO!";
+            document.getElementById('notaFim').innerText = ganhou ? "10" : "0";
+        }
+    </script>
+</body>
+</html>
